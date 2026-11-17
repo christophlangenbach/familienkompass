@@ -1,0 +1,28 @@
+Familienkompass Niederkassel – Web-App (Prototyp)
+=================================================
+
+INSTALLATION
+1. Den kompletten Ordner auf den Webspace hochladen, z. B. nach
+   https://villa-kunterbunt-niederkassel.de/app/
+   Wichtig: Die Adresse muss mit https:// beginnen, sonst lässt sich die App nicht installieren.
+2. Die Adresse auf dem Handy im Browser öffnen.
+   - iPhone (Safari): Teilen -> "Zum Home-Bildschirm"
+   - Android (Chrome): Menü (⋮) -> "App installieren"
+
+ANGEBOTE AKTUALISIEREN
+- Neuen Excel-Export aus dem Portal herunterladen.
+- In "angebote.xlsx" umbenennen und die alte Datei im Ordner auf dem Webspace ersetzen.
+- Fertig. Die App holt sich beim nächsten Öffnen die neuen Angebote.
+  (Abgelaufene Angebote blendet die App automatisch aus.)
+
+DATEIEN
+index.html            die App
+angebote.xlsx         die Angebotsdaten (Excel-Export aus dem Portal)
+xlsx.full.min.js      Programmbaustein zum Lesen der Excel-Datei
+manifest.webmanifest  App-Name, Symbol, Farben
+sw.js                 sorgt dafür, dass die App auch ohne Netz startet
+icon-*.png            App-Symbole
+
+VOR DEM ECHTBETRIEB
+- Impressum und Datenschutzerklärung verlinken (Info-Seite, ganz unten).
+- Die App speichert nichts auf einem Server; die Merkliste liegt nur auf dem jeweiligen Handy.
