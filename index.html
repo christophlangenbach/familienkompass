@@ -333,10 +333,12 @@ function whenText(o){
   const time = o.st ? (o.et && o.et !== o.st ? `${o.st}–${o.et} Uhr` : `${o.st} Uhr`) : "";
   if (o.fortlaufend || !o.sd){
     const wd = weekdayFrom(o.zeitraum);
-    const base = wd >= 0 ? `jeden ${["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"][wd]}` : (o.zeitraum || "fortlaufend");
-    return [base, time].filter(Boolean).join(", ");
+    const base = wd >= 0 ? `jeden ${["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"][wd]}` : "laufendes Angebot";
+    const now = new Date(); now.setHours(0,0,0,0);
+    const ab = o.sd && o.sd > now ? `ab ${pad(o.sd.getDate())}.${pad(o.sd.getMonth()+1)}.${o.sd.getFullYear()}` : "";
+    return [base, time, ab].filter(Boolean).join(", ");
   }
-  if (o.ed && o.ed.getTime() !== o.sd.getTime()) return `${fmtDate(o.sd)}${o.st?", "+o.st+" Uhr":""} bis ${fmtDate(o.ed)}${o.et?", "+o.et+" Uhr":""}`;
+  if (o.ed && o.ed.getTime() !== o.sd.getTime()) return `${fmtDate(o.sd)} bis ${fmtDate(o.ed)}${time ? ", " + time : ""}`;
   return [fmtDate(o.sd), time].filter(Boolean).join(", ");
 }
 function whereText(o){
@@ -386,22 +388,29 @@ let SAVED = new Set(store.get("fk-saved", []));
 const keyOf = o => String(o.id || o.name);
 const today = (() => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate()); })();
 const isRegular = o => o.fortlaufend || !o.sd;
-const active = o => { const end = o.ed || o.sd || (o.fortlaufend ? null : o.ablauf); return !end || end >= today; };
+const active = o => { if (o.fortlaufend) return true; const ends = [o.ed, o.sd, o.ablauf].filter(Boolean); if (!ends.length) return true; return new Date(Math.max(...ends)) >= today; };
 
 function toast(msg){ const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("on"), 2400); }
 
 function cleanTitle(o){
-  let title = o.name.replace(/^Kinderkulturprogramm:\s*/i, ""), subt = "";
-  let m = title.match(/^(.+?)\s+[-–]\s+(.+)$/);
-  if (m && m[1].length > 3){ title = m[1]; subt = m[2]; }
-  else if ((m = title.match(/^(.+?):\s+(.+)$/)) && m[1].length < 30){ title = m[1]; subt = m[2]; }
+  let t = o.name.replace(/^Kinderkulturprogramm:\s*/i, "")
+    .replace(/\s*\(\d{4}-[A-Z]{1,4}-\d+\)/g, "")      // interne Kursnummern wie (2027-RG-847)
+    .replace(/^[*\s]+/, "")                                // führende Sternchen
+    .replace(/(\d)(Jahre)/g, "$1 $2")
+    .replace(/"([^"]+)"/g, "„$1“")
+    .replace(/\s{2,}/g, " ").trim();
+  let title = t, subt = "", m;
+  if ((m = t.match(/^(.+?)\s+[-–]\s+(.+)$/)) && m[1].length > 3){ title = m[1]; subt = m[2]; }
+  else if ((m = t.match(/^(.+?[a-zäöüß])-\s+(.+)$/))){ if (m[2].length > 12){ title = m[1]; subt = m[2]; } else title = m[1] + "-" + m[2]; }
+  else if ((m = t.match(/^(.+?):\s+(.+)$/)) && m[1].length < 30){ title = m[1]; subt = m[2]; }
+  subt = subt.replace(/^Für\s/, "für ");
   return {title, subt};
 }
 function kicker(o){ const a = o.art[0] || ""; const k = ART_LABEL[a] || a; return /kinderkultur/i.test(o.name) ? `${k} · Kinderkultur` : k; }
 function timeText(o){ return o.st ? (o.et && o.et !== o.st ? `${o.st}–${o.et} Uhr` : `${o.st} Uhr`) : ""; }
 function placeShort(o){ return [(o.ortName||"").replace(/^Familienzentrum Villa Kunterbunt\s*/i,"Villa Kunterbunt "), (o.stadtteil||"").replace(/^Niederkassel-(?!Ort$)/,"")].filter(Boolean).join(" · "); }
 function dateBadge(o){
-  if (isRegular(o)){ const wd = weekdayFrom(o.zeitraum); return `<div class="rec">jeden</div><div class="rd">${wd>=0 ? WD[wd] : "↻"}</div>`; }
+  if (isRegular(o)){ const wd = weekdayFrom(o.zeitraum); return wd >= 0 ? `<div class="rec">jeden</div><div class="rd">${WD[wd]}</div>` : `<div class="rec">laufend</div><div class="rd">↻</div>`; }
   return `<div class="wd">${WD[o.sd.getDay()]}</div><div class="d">${o.sd.getDate()}</div><div class="m">${MONS[o.sd.getMonth()]}</div>`;
 }
 function itemHTML(o){
@@ -412,7 +421,7 @@ function itemHTML(o){
     <div class="date${dark?" dark":""}">${dateBadge(o)}</div>
     <div class="it-body"><span class="tag">${esc(kicker(o))}</span>
       <div class="it-title">${esc(title)}</div>
-      <div class="it-meta"><span>${esc(isRegular(o) ? whenText(o) : timeText(o))}</span><span>${esc(placeShort(o))}</span></div>
+      <div class="it-meta"><span>${esc(isRegular(o) ? whenText(o) : (o.ed && o.ed.getTime() !== o.sd.getTime() ? `bis ${pad(o.ed.getDate())}.${pad(o.ed.getMonth()+1)}. · ` : "") + timeText(o))}</span><span>${esc(placeShort(o))}</span></div>
       <div class="it-badges">${free ? '<span class="b free">kostenlos</span>' : ""}${age ? `<span class="b">${esc(age)}</span>` : ""}${o.anm ? '<span class="b">Anmeldung nötig</span>' : ""}</div>
     </div>
     <button class="heart${SAVED.has(k)?" on":""}" data-heart="${esc(k)}" aria-label="Merken">${SAVED.has(k) ? ICON.heart : ICON.heartO}</button>
@@ -513,9 +522,10 @@ function openDetail(k){
       ${d.rest ? `<p class="d-desc">${esc(d.rest)}</p>` : ""}
       <div class="facts">
         ${fact("clock","Wann", esc(whenText(o)))}
+        ${o.zeitraum && !/^Angebot fortlaufend jeden \w+$/i.test(o.zeitraum.trim()) ? fact("cal","Termine", esc(o.zeitraum).replace(/\s+(?=\d{2}\.\d{2}\.\s*-)/g, "<br>")) : ""}
         ${fact("pin","Wo", whereText(o) + `<br><a href="${maps}" target="_blank" rel="noopener">In Karte öffnen</a>`)}
         ${fact("people","Für", esc(fuer))}
-        ${fact("euro","Kosten", esc(costText(o)))}
+        ${fact("euro","Kosten", esc(costText(o)).replace(/\s+(?=\d{2}\.\d{2}\.\s*-)/g, "<br>"))}
         ${fact("pen","Anmeldung", anmText(o).replace(/\bTel\.\s*([\d][\d\s\/–-]{6,}\d)/, (m,n) => `Tel. <a href="tel:${n.replace(/[^\d+]/g,"")}">${n}</a>`))}
         ${fact("user","Leitung", esc(leitText(o)))}
         ${o.link ? fact("link","Mehr Infos", linkify(o.link)) : ""}
